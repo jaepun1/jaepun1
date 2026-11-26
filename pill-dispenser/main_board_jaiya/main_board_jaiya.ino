@@ -210,8 +210,35 @@ void webSnap(const char *phase) {        // ให้กล้องถ่าย
 }
 
 // รายงานความคืบหน้าทีละขั้น: ทดสอบ -> type "test" (หน้า SETTING), มื้อยาตามตาราง -> type "dose" (หน้า START)
+// ความคืบหน้าของงานล่าสุด แนบไปกับ status ทุก 2 วินาที (เว็บที่หลุดแล้วต่อกลับมาจะตามทันเอง)
+// st 7 ตัว ตามขั้น move push pill photo1 ring taken photo2: o=ผ่าน x=ไม่ผ่าน r=กำลังทำ w=รอ -=ข้าม
+char jobSt[8] = "wwwwwww";
+const char *jobType = nullptr;
+int jobF = 0, jobS = 0;
+bool jobDone = false, jobOk = false;
+unsigned long jobId = 0;
+
+void jobStep(const char *step, bool ok) {
+  if (!strcmp(step, "start")) {
+    strcpy(jobSt, "rwwwwww"); jobDone = false; jobOk = false; jobId = millis();
+    jobType = doseMode == DM_TEST ? "test" : "dose"; jobF = activeAlarmDay + 1; jobS = activeAlarmSlot + 1;
+    return;
+  }
+  char c = ok ? 'o' : 'x';
+  if (!strcmp(step, "move")) { jobSt[0] = c; jobSt[1] = 'r'; }
+  else if (!strcmp(step, "push")) { jobSt[1] = c; jobSt[2] = 'r'; }
+  else if (!strcmp(step, "pill")) { jobSt[2] = c; if (ok) jobSt[3] = 'r'; }
+  else if (!strcmp(step, "ring")) { jobSt[4] = 'o'; if (jobSt[2] == 'o' && (jobSt[5] == 'w' || jobSt[5] == 'r')) jobSt[5] = 'r'; }
+  else if (!strcmp(step, "taken")) { jobSt[5] = c; if (ok) jobSt[6] = 'r'; }
+  else if (!strcmp(step, "done")) {
+    jobDone = true; jobOk = ok;
+    for (int i = 0; i < 7; i++) if (jobSt[i] == 'w') jobSt[i] = '-';
+  }
+}
+
 void webTest(const char *step, bool ok, const String &msg) {
   if (doseMode != DM_TEST && doseMode != DM_SCHEDULED) return;
+  jobStep(step, ok);
   JsonDocument d;
   d["type"] = doseMode == DM_TEST ? "test" : "dose"; d["floor"] = activeAlarmDay + 1; d["slot"] = activeAlarmSlot + 1;
   d["step"] = step; d["ok"] = ok;
@@ -397,6 +424,11 @@ void sendStatus(DateTime now) {
 #if USE_PILL_SENSOR
   d["pill"] = pillPresent(); d["ir"] = pillRaw();
 #endif
+  if (jobType) {
+    JsonObject j = d["job"].to<JsonObject>();
+    j["type"] = jobType; j["id"] = jobId; j["floor"] = jobF; j["slot"] = jobS;
+    j["st"] = jobSt; j["done"] = jobDone; j["ok"] = jobOk;
+  }
   sendJson(d);
 }
 

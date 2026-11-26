@@ -40,6 +40,7 @@ const hms = d => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function send(o) {
+  if (process.env.DROP_STEPS && (o.type === "dose" || o.type === "test")) return;   // ทดสอบ: จำลองข้อความทีละขั้นหาย
   const s = JSON.stringify(o);
   for (const c of wss.clients) if (c.readyState === 1) c.send(s);
   const short = o.img ? { ...o, img: o.img.slice(0, 40) + "…" } : o;
@@ -80,7 +81,21 @@ function ring() {
   console.log(`♪ เล่นเพลงเตือน ครั้งที่ ${dose.rings} (ชั้น ${dose.f} ช่อง ${dose.s})`);
 }
 
+// ความคืบหน้างานล่าสุด แนบไปกับ status (เหมือนบอร์ดจริง): o ผ่าน x ไม่ผ่าน r กำลังทำ w รอ - ข้าม
+let job = null;
+function jobStep(step, ok) {
+  if (step === "start") { job = { type: dose.scheduled ? "dose" : "test", id: Date.now(), floor: dose.f, slot: dose.s, st: "rwwwwww".split(""), done: false, ok: false }; return; }
+  if (!job) return;
+  const c = ok ? "o" : "x", st = job.st;
+  if (step === "move") { st[0] = c; st[1] = "r"; }
+  else if (step === "push") { st[1] = c; st[2] = "r"; }
+  else if (step === "pill") { st[2] = c; if (ok) st[3] = "r"; }
+  else if (step === "ring") { st[4] = "o"; if (st[2] === "o" && (st[5] === "w" || st[5] === "r")) st[5] = "r"; }
+  else if (step === "taken") { st[5] = c; if (ok) st[6] = "r"; }
+  else if (step === "done") { job.done = true; job.ok = ok; for (let i = 0; i < 7; i++) if (st[i] === "w") st[i] = "-"; }
+}
 const testStep = (step, ok, msg) => {
+  if (dose && (dose.mode === "test" || dose.scheduled)) jobStep(step, ok);
   // ทดสอบ -> "test" (หน้า SETTING) · มื้อยาตามตาราง -> "dose" (หน้า START) เหมือนบอร์ดจริง
   if (dose && (dose.mode === "test" || dose.scheduled))
     send({ type: dose.scheduled ? "dose" : "test", floor: dose.f, slot: dose.s, step, ok, ...(msg ? { msg } : {}) });
@@ -225,7 +240,8 @@ wss.on("connection", (ws, req) => {
   });
 });
 
-setInterval(() => send({ type: "status", rtc: hms(now()), floor: cur.f, slot: cur.s, pill, ir: pill ? 640 : 3480 }), 2000);
+setInterval(() => send({ type: "status", rtc: hms(now()), floor: cur.f, slot: cur.s, pill, ir: pill ? 640 : 3480,
+  ...(job ? { job: { ...job, st: job.st.join("") } } : {}) }), 2000);
 setInterval(tick, 1000);
 
 if (process.stdin.isTTY) {

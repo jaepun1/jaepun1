@@ -99,6 +99,13 @@ HardwareSerial Board(1);
 WebSocketsServer ws(81);
 WebServer http(80);
 Preferences prefs;
+// หน้าเว็บทำงานใน task แยก (core 0) ไม่ให้ Chrome ที่เปิดการเชื่อมต่อค้างไว้ บล็อกการส่งข้อความเครื่อง <-> เว็บ
+SemaphoreHandle_t prefsLock;              // กันอ่าน/เขียนตารางเวลาพร้อมกันสอง task
+SemaphoreHandle_t pendLock;
+volatile bool pendSchedBroadcast = false;
+volatile bool wifiChanging = false;
+volatile uint32_t lastReconnectMs = 0;       // กำลังลอง Wi-Fi ใหม่จากหน้าเว็บ: loop() อย่าเพิ่งต่อ Wi-Fi เดิม // งานที่ task หน้าเว็บฝากให้ loop() ทำ (WebSocket/UART)
+String pendBoardSchedule;
 String staSsid, staPass;   // Wi-Fi ที่ใช้อยู่ (จากเว็บ หรือค่าในโค้ด)
 bool camOk = false;
 String rxBoard;
@@ -547,7 +554,9 @@ void apiSchedule() {
   JsonDocument b;
   if (!apiBody(b)) return;
   if (!requireUser(b).length()) return;
+  xSemaphoreTake(prefsLock, portMAX_DELAY);
   String data = loadBlob("sched");
+  xSemaphoreGive(prefsLock);
   String out = "{\"data\":" + (data.length() ? data : String("null")) + "}";
   http.sendHeader("Cache-Control", "no-store");
   http.send(200, "application/json", out);
@@ -559,9 +568,13 @@ void apiScheduleSave() {
   if (!requireUser(b).length()) return;
   String data;
   serializeJson(b["data"], data);
+  xSemaphoreTake(prefsLock, portMAX_DELAY);
   saveBlob("sched", data);
-  sendScheduleToBoard(data);              // ส่งให้บอร์ดหลักทันที
-  ws.broadcastTXT("{\"type\":\"sched\"}"); // หน้าเว็บอื่นที่เปิดอยู่ (เช่น มือถืออีกเครื่อง) โหลดตารางใหม่
+  xSemaphoreGive(prefsLock);
+  xSemaphoreTake(pendLock, portMAX_DELAY);
+  pendBoardSchedule = data;               // loop() ส่งให้บอร์ดหลัก
+  pendSchedBroadcast = true;              // และบอกหน้าเว็บอื่นที่เปิดอยู่ให้โหลดตารางใหม่
+  xSemaphoreGive(pendLock);
   JsonDocument d;
   d["ok"] = true;
   apiReply(200, d);
@@ -570,19 +583,25 @@ void apiScheduleSave() {
 // บอร์ดหลักแจ้งว่ารับยาแล้ว: บันทึกลงตารางในกล้อง ให้ทุกเครื่องเห็น แม้ตอนนั้นไม่ได้เปิดหน้าเว็บ
 void markTakenStored(int floor, int slot, const char *at) {
   if (floor < 1 || slot < 1) return;
+  bool changed = false;
+  xSemaphoreTake(prefsLock, portMAX_DELAY);
   JsonDocument d;
-  if (deserializeJson(d, loadBlob("sched"))) return;
-  for (JsonObject f : d["floors"].as<JsonArray>()) {
-    if ((f["floor"] | 0) != floor) continue;
-    JsonArray sl = f["slots"].as<JsonArray>();
-    if (slot > (int)sl.size()) return;
-    sl[slot - 1]["taken"] = at;
-    String s;
-    serializeJson(d, s);
-    saveBlob("sched", s);
-    ws.broadcastTXT("{\"type\":\"sched\"}");
-    return;
+  if (!deserializeJson(d, loadBlob("sched"))) {
+    for (JsonObject f : d["floors"].as<JsonArray>()) {
+      if ((f["floor"] | 0) != floor) continue;
+      JsonArray sl = f["slots"].as<JsonArray>();
+      if (slot <= (int)sl.size()) {
+        sl[slot - 1]["taken"] = at;
+        String s;
+        serializeJson(d, s);
+        saveBlob("sched", s);
+        changed = true;
+      }
+      break;
+    }
   }
+  xSemaphoreGive(prefsLock);
+  if (changed) ws.broadcastTXT("{\"type\":\"sched\"}");
 }
 
 void apiScan() {
@@ -613,10 +632,11 @@ void apiWifi() {
   if (!requireUser(b).length()) return;
   String ss = b["ssid"] | "", pw = b["pass"] | "";
   if (!ss.length()) { apiError(400, "bad", "กรุณาใส่ชื่อ Wi-Fi"); return; }
+  wifiChanging = true;
   WiFi.disconnect();
   WiFi.begin(ss.c_str(), pw.c_str());
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) { delay(250); ws.loop(); }
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(250);
   JsonDocument d;
   bool ok = WiFi.status() == WL_CONNECTED;
   d["ok"] = ok;
@@ -631,6 +651,8 @@ void apiWifi() {
   } else {
     WiFi.begin(staSsid.c_str(), staPass.c_str());   // กลับไปใช้ Wi-Fi เดิม
   }
+  lastReconnectMs = millis();
+  wifiChanging = false;
   apiReply(200, d);
 }
 
@@ -655,6 +677,9 @@ void startHttp() {
   http.on("/api/wifi", HTTP_POST, apiWifi);
   http.onNotFound([]() { http.send(404, "text/plain", "not found"); });
   http.begin();
+  xTaskCreatePinnedToCore([](void *) {
+    for (;;) { http.handleClient(); vTaskDelay(2); }
+  }, "http", 12288, nullptr, 1, nullptr, 0);
 }
 
 // ==========================================
@@ -701,6 +726,8 @@ void setup() {
   Serial.flush();
 
   prefs.begin("pill", false);          // บัญชี ตารางเวลา Wi-Fi ที่ตั้งจากเว็บ
+  prefsLock = xSemaphoreCreateMutex();
+  pendLock = xSemaphoreCreateMutex();
 
   bootStep("[1/4] เปิด UART ไปบอร์ดหลัก (RX14, TX21)");
   Board.setRxBufferSize(4096);
@@ -729,11 +756,17 @@ void setup() {
   Serial.println("พิมพ์ help ใน Serial Monitor เพื่อดูคำสั่งทดสอบ");
 }
 
-uint32_t lastReconnectMs = 0;
-
 void loop() {
-  http.handleClient();
   ws.loop();
+  if (pendSchedBroadcast) {               // งานที่ task หน้าเว็บฝากไว้
+    xSemaphoreTake(pendLock, portMAX_DELAY);
+    String data = pendBoardSchedule;
+    pendBoardSchedule = "";
+    pendSchedBroadcast = false;
+    xSemaphoreGive(pendLock);
+    sendScheduleToBoard(data);
+    ws.broadcastTXT("{\"type\":\"sched\"}");
+  }
   pollBoard();
   pollConsole();
 
@@ -742,7 +775,7 @@ void loop() {
     sendNetToBoard();
   }
   // หลุด Wi-Fi/ฮอตสปอต: ลองต่อใหม่ทุก 15 วินาที (Wi-Fi ของกล้องเองยังเปิดอยู่)
-  if (WiFi.status() != WL_CONNECTED && millis() - lastReconnectMs > 15000) {
+  if (!wifiChanging && WiFi.status() != WL_CONNECTED && millis() - lastReconnectMs > 15000) {
     lastReconnectMs = millis();
     WiFi.begin(staSsid.c_str(), staPass.c_str());
   }

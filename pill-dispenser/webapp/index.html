@@ -930,6 +930,7 @@ $("dlgReset").onclick=()=>{
   const key=photoKey(k,s);delete photos[key];
   if(doses[key]){for(const x of Object.values(doses[key].tmo))clearTimeout(x);delete doses[key]}
   if(liveDose===key)liveDose=null;
+  ignoreLastJob("dose",f,s+1);
   persist();renderAll();renderDose();renderSlot();
   if(sendCmd({cmd:"schedule",data:payload()})){addLog("รีเซ็ตชั้น "+f+" ช่อง "+(s+1)+" ตั้งเวลาใหม่ "+t+" น. ส่งให้เครื่องแล้ว");toast("รีเซ็ตแล้ว เครื่องจะจ่ายยาช่องนี้เวลา "+t+" น.")}
   else toast("รีเซ็ตแล้ว · ยังไม่ได้เชื่อมต่อเครื่อง จะส่งเวลาใหม่ให้เมื่อเชื่อมต่อ");
@@ -1071,10 +1072,49 @@ function renderTestShots(){
 function startTest(f,s){
   if(!(f>=1&&f<=7&&s>=1&&s<=6)){toast("ชั้นต้องเป็น 1-7 และช่องต้องเป็น 1-6");return}
   if(!sendCmd({cmd:"test",floor:f,slot:s})){addLog("ทดสอบไม่ได้: ยังไม่ได้เชื่อมต่อเครื่อง");toast("เชื่อมต่อเครื่องก่อน (ช่องที่อยู่ ESP32 ด้านบน)");return}
-  xf.value=f;xs.value=s;
+  xf.value=f;xs.value=s;ignoreLastJob("test");
   test={f,s,st:{},tmo:{},shots:{},done:false};setStep("move","run");renderTestShots();
   addLog("เริ่มทดสอบ ชั้น "+f+" ช่อง "+s+" · เตรียมใส่ยา 1 เม็ดในช่องนั้น");
 }
+/* ---------- ตามทันเครื่อง: status ทุก 2 วินาทีมี job = ความคืบหน้างานล่าสุด (เว็บหลุดแล้วต่อกลับมา/เพิ่งเปิดหน้า) ---------- */
+const JOB_KEYS=["move","push","pill","photo1","ring","taken","photo2"];
+const ignoredJobs=new Set();let lastJob=null;
+function ignoreLastJob(type,f,s){if(lastJob&&lastJob.type===type&&(!f||lastJob.floor===f&&lastJob.slot===s))ignoredJobs.add(type+":"+lastJob.id)}
+// ใช้สถานะจากเครื่องกับ o.st เฉพาะขั้นที่เว็บยังตามไม่ทัน
+function applyJobSt(o,st,setFn,photoFn,fresh,done){
+  JOB_KEYS.forEach((k,i)=>{const c=st[i],cur=(o.st[k]||{}).state||"wait";
+    if(k==="photo1"||k==="photo2"){            // เครื่องรู้แค่ว่าสั่งถ่ายแล้ว ผลอยู่ที่กล้อง
+      if(c==="r"&&cur==="wait"){if(fresh&&done)setFn(k,"skip","ไม่ได้รับภาพ เพราะหน้าเว็บไม่ได้เปิดตอนถ่าย");else photoFn(k)}
+      else if(c==="-"&&cur==="wait")setFn(k,"skip","");
+      return}
+    if(c==="o"&&cur!=="ok")setFn(k,"ok",(o.st[k]||{}).msg||"");
+    else if(c==="x"&&cur!=="fail")setFn(k,"fail",(o.st[k]||{}).msg||"");
+    else if(c==="r"&&cur==="wait")setFn(k,"run","");
+    else if(c==="-"&&(cur==="wait"||cur==="run"))setFn(k,"skip","");
+  });
+}
+function syncJob(j){
+  if(!j||!j.type||!j.floor||!j.slot||typeof j.st!=="string"||j.st.length<7)return;
+  lastJob=j;if(ignoredJobs.has(j.type+":"+j.id))return;
+  if(j.type==="dose"){
+    const key=doseKey(j.floor,j.slot);let d=doses[key],fresh=false;
+    if(d&&d.jid===undefined)d.jid=j.id;
+    if(!d||d.jid!==j.id){d=doses[key]={f:j.floor,s:j.slot,st:{},tmo:{},done:false,ok:null,at:Date.now(),jid:j.id};fresh=true}
+    const before=JSON.stringify([d.st,d.done]);
+    applyJobSt(d,j.st,(k,st,msg)=>doseSet(d,k,st,msg),k=>doseWaitPhoto(d,k),fresh,j.done);
+    if(j.done&&!d.done){d.done=true;d.ok=!!j.ok}
+    if(!j.done||fresh&&!liveDose)liveDose=key;
+    if(before!==JSON.stringify([d.st,d.done])){renderDose();renderSlot()}
+  }else if(j.type==="test"){
+    if(test&&test.jid===undefined&&test.f===j.floor&&test.s===j.slot)test.jid=j.id;
+    if(!test||test.jid!==j.id){if(j.done)return;test={f:j.floor,s:j.slot,st:{},tmo:{},shots:{},done:false,started:true,jid:j.id};renderTestShots()}
+    const before=JSON.stringify([test.st,test.done]);
+    applyJobSt(test,j.st,setStep,waitPhoto,false,j.done);
+    if(j.done&&!test.done){test.done=true;for(const [k] of TEST_STEPS){const st=test.st[k];if(!st||st.state==="wait")test.st[k]={state:"skip",msg:""}}}
+    if(before!==JSON.stringify([test.st,test.done]))renderTest();
+  }
+}
+
 function onTestMsg(m){
   if(!test||test.f!==m.floor||test.s!==m.slot||m.step==="start"&&test.started){
     if(m.step!=="start")return;
@@ -1407,7 +1447,7 @@ function connectESP(addr,auto){
     if(m.type==="photo"&&typeof m.img==="string"&&m.img.startsWith("data:image/")&&(m.phase==="test_dispensed"||m.phase==="test_taken")){
       testPhoto(m.phase,m.img);addLog("กล้อง: ได้ภาพทดสอบ"+(m.phase==="test_taken"?"หลังหยิบยา":"ตอนจ่ายยา"));return}
     if(m.type==="photo"&&m.floor&&m.slot&&typeof m.img==="string"&&m.img.startsWith("data:image/")){setPhoto(m.floor,m.slot,m.img,m.phase);if(m.phase==="dispensed"||m.phase==="taken")dosePhoto(m.floor,m.slot,m.phase);addLog("กล้อง: ได้ภาพ"+({dispensed:"ตอนจ่ายยา",taken:"หลังรับยา"}[m.phase]||"")+" ชั้น "+m.floor+" ช่อง "+m.slot);return}
-    if(m.type==="status"){espClock=Date.now();if(m.rtc)$("rtc").textContent=m.rtc;
+    if(m.type==="status"){espClock=Date.now();if(m.rtc)$("rtc").textContent=m.rtc;if(m.job)syncJob(m.job);
       if(typeof m.ir==="number")$("irLive").textContent=m.ir+" · "+(m.pill?"มียาในถาด":"ถาดว่าง");
       if(m.floor&&m.slot&&(m.floor!==cur.f||m.slot!==cur.s))goto(m.floor,m.slot);return}
     if(m.floor&&m.slot){goto(m.floor,m.slot);if(m.state==="dispensing")pushNow();addLog("ESP32: ชั้น "+m.floor+" ช่อง "+m.slot+" · "+(ST[m.state]||m.state||""))}

@@ -458,8 +458,13 @@ void handleJsonCommand(String line) {
   }
   else if (!strcmp(cmd, "calibrate")) calibratePill(doc["state"] | "empty");
   else if (!strcmp(cmd, "cancel")) {
-    if (doseActive && doseMode != DM_SCHEDULED) {
-      if (doseMode == DM_TEST) { webTest("taken", false, "ยกเลิกการทดสอบ"); webTest("done", false, ""); }
+    // ไม่ระบุช่อง: ยกเลิกการทดสอบ · ระบุชั้น/ช่อง (ปุ่มรีเซ็ตช่องในเว็บ): เลิกรอหยิบยามื้อของช่องนั้นด้วย
+    int cf = doc["floor"] | 0, cs = doc["slot"] | 0;
+    bool same = cf == activeAlarmDay + 1 && cs == activeAlarmSlot + 1;
+    if (doseActive && (doseMode != DM_SCHEDULED || same)) {
+      if (doseMode == DM_TEST) webTest("taken", false, "ยกเลิกการทดสอบ");
+      else webTest("taken", false, "รีเซ็ตช่องจากเว็บ");
+      webTest("done", false, "");
       endDose();
       webLog("ยกเลิกแล้ว");
     }

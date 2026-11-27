@@ -248,6 +248,9 @@ void webTest(const char *step, bool ok, const String &msg) {
 
 // เซนเซอร์ Sharp ค่ากระเพื่อมเป็นจังหวะ (ทุก ~16 มิลลิวินาที): อ่าน 15 ครั้งในช่วง ~25 มิลลิวินาที แล้วใช้ค่ากลาง (median)
 // ตัดค่าที่กระโดดทิ้ง จากนั้นเฉลี่ยกับค่าก่อนหน้าอีกชั้นให้นิ่งขึ้น
+int pillLastRaw = 0;        // ค่าล่าสุด (อัปเดตทุก 150 ms ใน loop) ใช้ส่งให้เว็บ
+bool pillLastState = false;
+
 int pillRaw() {
   int v[15];
   for (int i = 0; i < 15; i++) { v[i] = analogRead(PILL_PIN); delayMicroseconds(1700); }
@@ -259,6 +262,7 @@ int pillRaw() {
   static int smooth = -1;
   int med = v[7];
   smooth = (smooth < 0) ? med : (smooth * 2 + med) / 3;
+  pillLastRaw = smooth;
   return smooth;
 }
 
@@ -422,7 +426,7 @@ void sendStatus(DateTime now) {
   d["type"] = "status"; d["rtc"] = t;
   d["floor"] = posDay + 1; d["slot"] = posSlot + 1;
 #if USE_PILL_SENSOR
-  d["pill"] = pillPresent(); d["ir"] = pillRaw();
+  d["pill"] = pillLastState; d["ir"] = pillLastRaw;   // อ่านไว้แล้วใน loop ทุก 150 ms
 #endif
   if (jobType) {
     JsonObject j = d["job"].to<JsonObject>();
@@ -676,7 +680,11 @@ void loop() {
     handleJoystick();
     updateDose();                                 // [เพิ่ม]
   }
-  if (millis() - lastStatusMs >= 2000) {          // [เพิ่ม] สถานะให้เว็บทุก 2 วินาที
+#if USE_PILL_SENSOR
+  static unsigned long lastPillMs = 0;            // [เพิ่ม] อ่านเซนเซอร์บ่อย ๆ ให้ค่ากรองทันปัจจุบัน
+  if (millis() - lastPillMs >= 150) { lastPillMs = millis(); pillLastState = pillPresent(); }
+#endif
+  if (millis() - lastStatusMs >= 1000) {          // [เพิ่ม] สถานะให้เว็บทุก 1 วินาที
     lastStatusMs = millis();
     sendStatus(now);
   }

@@ -53,6 +53,12 @@ const char *WIFI_PASS = "YOUR_PASSWORD";
 const char *HOSTNAME  = "pill";            // ws://pill.local:81
 // ตั้ง Wi-Fi จากหน้าเว็บได้ (แท็บ SETTING > Wi-Fi ของเครื่อง) ค่าที่ตั้งจากเว็บจะใช้แทนสองบรรทัดบน
 // Wi-Fi ของกล้องเอง เปิดตลอด: ชื่อ PillDispenser รหัส 12345678 -> http://192.168.4.1
+// เลขที่อยู่คงที่เมื่อต่อฮอตสปอต iPhone (วง 172.20.10.x): เปิดเว็บ http://172.20.10.14 ได้ตลอด ไม่ว่าเครื่องไหนต่อก่อน
+// iPhone แจกเลขเรียงจาก .2 ขึ้นไป .14 เป็นเลขท้ายสุดของวง จึงไม่ชนกับเครื่องอื่น · Wi-Fi อื่นใช้เลขที่ได้รับตามปกติ
+const IPAddress FIXED_IP(172, 20, 10, 14);
+const IPAddress FIXED_GW(172, 20, 10, 1);
+const IPAddress FIXED_MASK(255, 255, 255, 240);
+bool fixedChecked = false;
 const char *AP_SSID = "PillDispenser";
 const char *AP_PASS = "12345678";
 
@@ -634,11 +640,13 @@ void apiWifi() {
   if (!ss.length()) { apiError(400, "bad", "กรุณาใส่ชื่อ Wi-Fi"); return; }
   wifiChanging = true;
   WiFi.disconnect();
+  useDhcp();
   WiFi.begin(ss.c_str(), pw.c_str());
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(250);
   JsonDocument d;
   bool ok = WiFi.status() == WL_CONNECTED;
+  if (ok) applyFixedIp();
   d["ok"] = ok;
   if (ok) {
     staSsid = ss; staPass = pw;
@@ -649,6 +657,7 @@ void apiWifi() {
     if (!ntpStarted) { configTzTime(TZ_INFO, NTP1, NTP2); ntpStarted = true; }
     Serial.println("ต่อ Wi-Fi ใหม่ " + ss + " สำเร็จ IP: " + WiFi.localIP().toString());
   } else {
+    useDhcp();
     WiFi.begin(staSsid.c_str(), staPass.c_str());   // กลับไปใช้ Wi-Fi เดิม
   }
   lastReconnectMs = millis();
@@ -685,6 +694,19 @@ void startHttp() {
 // ==========================================
 // Wi-Fi
 // ==========================================
+// ต่อได้แล้ว: ถ้าเป็นฮอตสปอต iPhone ให้ย้ายไปใช้เลขคงที่ (ทำครั้งเดียวต่อการต่อ Wi-Fi)
+void applyFixedIp() {
+  if (fixedChecked || WiFi.status() != WL_CONNECTED) return;
+  fixedChecked = true;
+  if (WiFi.gatewayIP() != FIXED_GW || WiFi.localIP() == FIXED_IP) return;
+  if (WiFi.config(FIXED_IP, FIXED_GW, FIXED_MASK, FIXED_GW))
+    Serial.println("ใช้เลขคงที่ " + FIXED_IP.toString() + " -> เปิดเว็บ http://" + FIXED_IP.toString());
+}
+void useDhcp() {                          // ก่อนเปลี่ยนไป Wi-Fi อื่น: กลับไปรับเลขอัตโนมัติ
+  WiFi.config(IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0));
+  fixedChecked = false;
+}
+
 void startWifi() {
   staSsid = prefs.getString("ssid", WIFI_SSID);
   staPass = prefs.getString("pass", WIFI_PASS);
@@ -701,6 +723,7 @@ void startWifi() {
   Serial.println();
   if (WiFi.status() == WL_CONNECTED) {
     WiFi.setSleep(false);
+    applyFixedIp();
     Serial.print("IP: ");
     Serial.println(WiFi.localIP());
     configTzTime(TZ_INFO, NTP1, NTP2);      // เริ่มดึงเวลาจากอินเทอร์เน็ต
@@ -779,6 +802,7 @@ void loop() {
     lastReconnectMs = millis();
     WiFi.begin(staSsid.c_str(), staPass.c_str());
   }
+  applyFixedIp();                           // ต่อฮอตสปอตได้ทีหลัง: ใช้เลขคงที่
   if (!ntpStarted && WiFi.status() == WL_CONNECTED) {   // ต่อได้ทีหลัง: เริ่มดึงเวลา
     configTzTime(TZ_INFO, NTP1, NTP2);
     ntpStarted = true;

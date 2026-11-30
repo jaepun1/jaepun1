@@ -308,10 +308,11 @@ pre.json{background:var(--ink);color:#d9e6ff;border-radius:8px;padding:12px;font
     <h1>เครื่อง<em>จ่ายยา</em></h1>
     <p>ตั้งเวลากินยาล่วงหน้าได้ 7 วัน วันละ 6 มื้อ เครื่องจะหมุนถาดยาให้ตรงเวลา และดูการทำงานแบบ 3D ได้ทันที</p>
     <ul class="hero-facts">
-      <li><b>7</b>ชั้น</li><li><b>42</b>ช่องยา</li><li><b>3D</b>เรียลไทม์</li>
+      <li><b>7</b>ชั้นยา</li><li><b>42</b>ช่องยา</li><li><b>3D</b>เรียลไทม์</li>
     </ul>
   </aside>
   <div class="auth-card">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn ghost sm lang-btn" type="button">EN</button></div>
     <div class="eyebrow">ยินดีต้อนรับ</div>
     <h2 id="authTitle">เข้าสู่ระบบ</h2>
 
@@ -346,7 +347,7 @@ pre.json{background:var(--ink);color:#d9e6ff;border-radius:8px;padding:12px;font
         <button class="tab" role="tab" id="tabLive" aria-selected="false" aria-controls="viewLive">3D Monitor</button>
         <button class="tab" role="tab" id="tabAdmin" aria-selected="false" aria-controls="viewAdmin">SETTING</button>
       </nav>
-      <div class="user"><span id="whoami"></span><button class="btn ghost sm" id="logoutBtn">ออกจากระบบ</button></div>
+      <div class="user"><button class="btn ghost sm lang-btn" type="button">EN</button><span id="whoami"></span><button class="btn ghost sm" id="logoutBtn">ออกจากระบบ</button></div>
     </div>
   </header>
 
@@ -924,7 +925,7 @@ $("dlgReset").onclick=()=>{
   const {k,s}=dlgSlot,sl=sched[k][s],f=floorOf(k),t=$("dlgTime").value;
   if(!t){toast("เลือกเวลาใหม่ก่อน");return}
   if(new Date(k+"T"+t)<=new Date()){toast("เวลาใหม่ต้องเลยเวลาตอนนี้ไปก่อน (วันนี้ "+hm(new Date())+" น.)");return}
-  if(!confirm("ล้างสถานะและภาพของชั้น "+f+" ช่อง "+(s+1)+" แล้วตั้งเวลาใหม่เป็น "+t+" น.?"))return;
+  if(!confirm(tr("ล้างสถานะและภาพของชั้น "+f+" ช่อง "+(s+1)+" แล้วตั้งเวลาใหม่เป็น "+t+" น.?")))return;
   sendCmd({cmd:"cancel",floor:f,slot:s+1});                 // ถ้าเครื่องยังรอให้หยิบยาช่องนี้อยู่ ให้เลิกรอ
   sl.on=true;sl.time=t;sl.taken=null;
   const key=photoKey(k,s);delete photos[key];
@@ -1493,6 +1494,187 @@ $("wfJoin").onclick=async()=>{
 
 function renderAll(){renderCal();renderChips();renderEditor();renderRack();renderJson();renderStats();refreshCells()}
 addLog("ระบบพร้อม · โหมดจำลอง");
+
+/* ================= ภาษา TH / EN: แปลข้อความบนหน้าจอ (รวมข้อความที่สร้างทีหลัง) และจำข้อความไทยเดิมไว้ สลับกลับได้ทันที ================= */
+const I18N_M=[["มกราคม","January"],["กุมภาพันธ์","February"],["มีนาคม","March"],["เมษายน","April"],["พฤษภาคม","May"],["มิถุนายน","June"],["กรกฎาคม","July"],["สิงหาคม","August"],["กันยายน","September"],["ตุลาคม","October"],["พฤศจิกายน","November"],["ธันวาคม","December"]];
+const I18N_MS=[["ม.ค.","Jan"],["ก.พ.","Feb"],["มี.ค.","Mar"],["เม.ย.","Apr"],["พ.ค.","May"],["มิ.ย.","Jun"],["ก.ค.","Jul"],["ส.ค.","Aug"],["ก.ย.","Sep"],["ต.ค.","Oct"],["พ.ย.","Nov"],["ธ.ค.","Dec"]];
+const I18N_EXACT={"อา":"Sun","จ":"Mon","อ":"Tue","พ":"Wed","พฤ":"Thu","ศ":"Fri","ส":"Sat",
+ "เครื่อง":"Pill ","จ่ายยา":"Dispenser","ชั้น":"Floor","ช่อง":"Slot","ช่องยา":"slots","เรียลไทม์":"real‑time","ชั้นยา":"floors","ปิด":"Close","เครื่องจ่ายยา":"Pill Dispenser","วัน":"Day","ส่ง":"Send","หรือ":"or","แล้วเปิด":"then open"};
+const I18N_PH=Object.entries({
+ // ---------- เข้าสู่ระบบ ----------
+ "ตราโรงเรียนจุฬาภรณราชวิทยาลัย สุราษฎร์ธานี":"Princess Chulabhorn Science High School Surat Thani logo",
+ "ตั้งเวลากินยาล่วงหน้าได้ 7 วัน วันละ 6 มื้อ เครื่องจะหมุนถาดยาให้ตรงเวลา และดูการทำงานแบบ 3D ได้ทันที":"Schedule medicine up to 7 days ahead, 6 doses a day. The machine turns the tray on time, and you can watch it live in 3D.",
+ "ยินดีต้อนรับ":"WELCOME","เข้าสู่ระบบไม่สำเร็จ: ":"Sign-in failed: ","เข้าสู่ระบบ":"Sign in","ชื่อผู้ใช้":"Username","เช่น somchai":"e.g. somchai","ยืนยันรหัสผ่าน":"Confirm password","รหัสผ่าน":"Password",
+ "ลองใช้บัญชีตัวอย่าง":"Try the demo account","ยังไม่มีบัญชี?":"No account yet?","มีบัญชีแล้ว?":"Already have an account?","สมัครสมาชิก":"Sign up","ตั้งชื่อผู้ใช้":"Choose a username",
+ "อย่างน้อย 4 ตัวอักษร":"At least 4 characters","พิมพ์รหัสผ่านอีกครั้ง":"Type the password again","กรุณาใส่ชื่อผู้ใช้และรหัสผ่าน":"Please enter a username and password","กรุณาใส่ชื่อผู้ใช้":"Please enter a username",
+ "รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร":"The password must be at least 4 characters","รหัสผ่านทั้งสองช่องไม่ตรงกัน":"The two passwords do not match",
+ "กำลังเชื่อมต่อกับเครื่อง…":"Connecting to the machine…","สมัครสำเร็จ บัญชีถูกบันทึกไว้ในเครื่องจ่ายยาแล้ว":"Signed up. The account is saved in the pill dispenser",
+ "ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่น":"This name is taken. Try another","ชื่อนี้มีคนใช้แล้ว":"This name is taken","สมัครไม่สำเร็จ: ":"Sign-up failed: ","สมัครสำเร็จ เข้าสู่ระบบแล้ว":"Signed up and signed in",
+ "ไม่พบชื่อผู้ใช้นี้ กด “สมัครสมาชิก” ด้านล่างเพื่อสร้างบัญชี":"Username not found. Press “Sign up” below to create an account","ไม่พบชื่อผู้ใช้นี้":"Username not found",
+ "รหัสผ่านไม่ถูกต้อง":"Wrong password","ชื่อหรือรหัสผ่านไม่ถูกต้อง":"Invalid name or password","บัญชีเต็มแล้ว (30 บัญชี)":"Account limit reached (30)","กรุณาเข้าสู่ระบบใหม่":"Please sign in again","ข้อมูลไม่ถูกต้อง":"Invalid data",
+ "เชื่อมต่อกับเครื่องจ่ายยาแล้ว":"CONNECTED TO THE PILL DISPENSER","ตัวอย่าง":"Demo","ออกจากระบบ":"Sign out",
+ // ---------- START ----------
+ "7 ชั้น · 42 ช่องยา":"7 floors · 42 slots","เลือกวัน":"Choose days",
+ "แตะวันในปฏิทินเพื่อเลือก ได้สูงสุด 7 วัน (ชั้น 1–7 = วันอาทิตย์–เสาร์ ตามแกนของเครื่อง)":"Tap days on the calendar, up to 7 (floors 1–7 = Sunday–Saturday on the machine's axis)",
+ "เดือนก่อน":"Previous month","เดือนถัดไป":"Next month","ตั้งเวลาแต่ละช่อง":"Set each slot's time","มื้อยาล่าสุด":"Latest dose","ภาพรวมเครื่อง":"Machine overview",
+ "แตะช่องเพื่อดูสถานะการรับยาและภาพจากกล้อง · แถวขอบน้ำเงิน = วันที่กำลังแก้ไข":"Tap a slot to see its status and camera photos · blue-outlined row = day being edited",
+ "จ่ายแล้ว รอรับยา":"Dispensed, waiting","รอถึงเวลาจ่ายยา":"Waiting for dose time","รอถึงเวลา":"Waiting","ไม่ได้ตั้งเวลา":"Not scheduled",
+ "จ่ายยาแล้ว · รอรับยา":"Dispensed · waiting to be taken","ยกเลิกสถานะรับยาแล้ว":"Taken status cleared","ยกเลิกสถานะรับยา":"Clear taken status","บันทึกว่ารับยาแล้ว":"Mark as taken",
+ "ไม่ได้รับยาภายใน 60 นาที":"Not taken within 60 minutes","ไม่ได้หยิบยาภายใน 60 นาที":"Not taken within 60 minutes","ไม่ได้หยิบยาภายใน 2 นาที":"Not taken within 2 minutes",
+ "ไม่ได้รับยา":"Missed","ไม่ได้รับ":"Missed","รับยาแล้ว":"Taken","รับแล้ว":"Taken","รอเวลา":"Waiting","รอรับยา":"To take",
+ "ยังไม่ได้เลือกวัน":"No day selected yet","แตะวันในปฏิทินด้านซ้ายเพื่อเริ่มตั้งเวลา":"Tap a day on the calendar to start",
+ "เลือกได้สูงสุด 7 วัน (เครื่องมี 7 ชั้น)":"Up to 7 days (the machine has 7 floors)","ซึ่งเลือกวันที่":"already used by","ไว้แล้ว · ยกเลิกวันนั้นก่อน":"· remove that day first",
+ "ยกเลิกวันที่":"Removed","วันที่":"Date","ใส่ยาในชั้น":"put medicine on floor","เลือกแล้ว":"selected","ใช้ชั้น":"uses floor",
+ "เปิดใช้":"Active","เปิดช่อง":"Enable slot","เวลาช่อง":"Time for slot","ตั้งด่วน:":"Quick set:","เช้า‑กลางวัน‑เย็น":"Morning‑noon‑evening","ทุกช่อง":"All slots","ล้างทั้งหมด":"Clear all",
+ "คัดลอกไปทุกวัน":"Copy to all days","คัดลอกเวลาไปทุกวันที่เลือกแล้ว":"Times copied to all selected days","บันทึกและส่งไปที่เครื่อง":"Save and send to machine",
+ "บันทึกแล้ว · ส่งตารางเวลาไปที่เครื่องแล้ว":"Saved · schedule sent to the machine","บันทึกแล้ว · จะส่งให้เครื่องอัตโนมัติเมื่อเชื่อมต่อ":"Saved · will be sent when the machine connects",
+ "บันทึกตารางเวลา":"Saved schedule for","(ยังไม่ได้เชื่อมต่อเครื่อง)":"(machine not connected)","ส่งตารางเวลา":"Sent schedule for","ไปยัง ESP32":"to ESP32",
+ "บันทึกลงเครื่องไม่สำเร็จ: ":"Could not save to the machine: ","บันทึกแล้ว: รับยาชั้น":"Saved: taken, floor",
+ // ---------- หน้าต่างช่อง / ขั้นตอน ----------
+ "ตอนจ่ายยา":"When dispensed","หลังรับยา":"After taken","หลังหยิบยา":"After taken","ถ่ายเมื่อยาลงถาด":"Taken when the pill lands","ถ่ายเมื่อหยิบยาออก":"Taken when the pill is removed",
+ "ภาพจากปุ่มถ่ายภาพ":"Photo from the capture button","ยังไม่มีภาพทดสอบ":"No test photo yet","ยังไม่มีภาพ":"No photo yet","ถ่ายภาพจากกล้อง":"Take photo","เริ่มช่องนี้ใหม่":"Restart this slot",
+ "ล้างสถานะ ขั้นตอน และภาพของช่องนี้ แล้วตั้งเวลาใหม่ เช่น ตอนทดลองแล้วเวลาเลยไปแล้ว":"Clear this slot's status, steps and photos, then set a new time, e.g. after a trial when the time has passed",
+ "รีเซ็ตและตั้งเวลาใหม่":"Reset and set new time","เวลาใหม่ต้องเลยเวลาตอนนี้ไปก่อน":"The new time must be later than now","เลือกเวลาใหม่ก่อน":"Choose a new time first","เวลาใหม่":"New time",
+ "ขั้นตอนอัปเดตเองตามเครื่องจริงขณะเปิดหน้าเว็บนี้อยู่ · ถ้าเซนเซอร์พลาด กด “บันทึกว่ารับยาแล้ว” เองได้":"Steps update live from the machine while this page is open · if the sensor misses, press “Mark as taken”",
+ "ล้างสถานะและภาพของชั้น":"Clear status and photos of floor","แล้วตั้งเวลาใหม่เป็น":"and set the new time to","ส่งให้เครื่องแล้ว":"sent to the machine","ตั้งเวลาใหม่":"new time",
+ "รีเซ็ตแล้ว · ยังไม่ได้เชื่อมต่อเครื่อง จะส่งเวลาใหม่ให้เมื่อเชื่อมต่อ":"Reset · machine not connected, the new time will be sent when it connects","รีเซ็ตแล้ว เครื่องจะจ่ายยาช่องนี้เวลา":"Reset. The machine will dispense this slot at","รีเซ็ตชั้น":"Reset floor",
+ "ขอภาพจากกล้อง":"Requested photo","ส่งคำสั่งถ่ายภาพแล้ว รอภาพจากกล้อง":"Capture sent, waiting for the camera","ยังไม่ได้เชื่อมต่อกล้อง ESP32‑S3 CAM · ตั้งค่าได้ที่แท็บ SETTING":"ESP32‑S3 CAM not connected · set it up in SETTING",
+ "ช่องนี้ยังไม่ได้ตั้งเวลา":"This slot has no time set","เครื่องจะเริ่มเวลา":"The machine starts at","ไม่มีรายละเอียด เพราะหน้าเว็บไม่ได้เปิดตอนเครื่องจ่ายยา":"No details: the page was not open when it dispensed",
+ "รอหยิบยาออกจากถาด":"Waiting for the pill to be taken","รอผู้ป่วยหยิบยาออกจากถาด":"Waiting for the patient to take the pill","หยิบยาออกจากถาดได้เลย":"Take the pill from the tray now",
+ "หมุนถาดและเลื่อนตัวดันไปที่ช่อง":"Turn tray and move pusher to the slot","ดันยาออกจากช่อง":"Push the pill out","เซนเซอร์ตรวจพบยาในถาด":"Sensor detects the pill in the tray",
+ "ถ่ายภาพที่ 1 (ตอนยาลงถาด)":"Photo 1 (pill in tray)","เปิดเพลงเตือน":"Play reminder song","ตรวจพบว่าหยิบยาออกแล้ว":"Pill taken detected","ถ่ายภาพที่ 2 (หลังหยิบยา)":"Photo 2 (after taken)",
+ "ไม่ได้รับภาพจากกล้องภายใน 20 วินาที":"No photo from the camera within 20 seconds","ไม่ได้รับภาพ เพราะหน้าเว็บไม่ได้เปิดตอนถ่าย":"No photo: the page was not open when it was taken",
+ "ไม่ได้ถ่าย เพราะไม่พบยา":"Not taken: no pill found","รอภาพจากกล้อง…":"Waiting for the camera…","รอยาตกลงถาด…":"Waiting for the pill to drop…","ถ้ายาลงถาดทีหลัง ระบบจะอัปเดตเอง":"if the pill lands later this updates itself",
+ "ยาลงถาดช้ากว่าปกติ":"Pill landed later than usual","ถึงเวลาจ่ายยา":"Dose time","เริ่มจ่ายยาตามตาราง":"Started scheduled dose","กำหนด":"due","เริ่มจ่าย":"started",
+ "รอหยิบยา":"Waiting to be taken","กำลังจ่ายยา":"Dispensing",
+ // ---------- SETTING ----------
+ "สถานะเครื่อง":"Machine status","เวลาเครื่อง (RTC DS3231)":"Machine time (RTC DS3231)","ช่องที่ตั้งไว้":"Slots set","รอบถัดไป":"Next dose","ที่อยู่ ESP32 (WebSocket)":"ESP32 address (WebSocket)",
+ "ทดสอบเชื่อมต่อ":"Test connection","ดูที่อยู่ได้จากจอ OLED หรือ Serial Monitor ของ ESP32 · เปิดเว็บนี้จากคอมที่ใช้ Wi‑Fi เดียวกับเครื่องจึงจะเชื่อมต่อได้":"Find the address on the OLED or the ESP32 Serial Monitor · open this page on a computer on the same Wi‑Fi as the machine",
+ "เปิดหน้าเว็บจากตัวเครื่องอยู่ หน้าเว็บเชื่อมต่อเครื่องเองอัตโนมัติ":"Page served by the machine · it connects automatically",
+ "Wi‑Fi ของเครื่องเอง":"Machine's own Wi‑Fi","Wi‑Fi ของเครื่อง":"Machine Wi‑Fi","Wi‑Fi / ฮอตสปอตที่เครื่องต่ออยู่":"Wi‑Fi / hotspot the machine is on",
+ "ตั้งค่า Wi‑Fi ได้เมื่อเปิดหน้าเว็บจากตัวเครื่องจ่ายยา: ต่อ Wi‑Fi ชื่อ":"Wi‑Fi can be set when this page is opened from the pill dispenser: join the Wi‑Fi",
+ "(รหัส 12345678) แล้วเปิด":"(password 12345678) and open","หรือถ้าเครื่องต่อ Wi‑Fi/ฮอตสปอตเดียวกับมือถือแล้ว เปิด":"or, if the machine is on the same Wi‑Fi/hotspot as your phone, open",
+ "มือถือหรือคอมที่ต่อ":"Phones or computers on","เปิดเว็บได้ที่":"can open","หรือต่อ Wi‑Fi":"or join the Wi‑Fi","(เพิ่มเป็นบุ๊กมาร์กไว้ได้)":"(you can bookmark it)",
+ "ตั้งค่า Wi‑Fi หรือฮอตสปอตที่มีอินเทอร์เน็ต เพื่อให้เครื่องได้เวลาที่ถูกต้อง และให้แท็บ 3D Monitor โหลดได้":"Set a Wi‑Fi or hotspot with internet so the machine gets the correct time and the 3D Monitor tab can load",
+ "ยังเชื่อมต่อ":"Not yet connected to","ยังไม่ได้ตั้งค่า":"Not set","ค้นหา Wi‑Fi":"Find Wi‑Fi","กำลังค้นหา…":"Searching…","ชื่อ Wi‑Fi / ฮอตสปอต":"Wi‑Fi / hotspot name","รหัส Wi‑Fi":"Wi‑Fi password",
+ "ไม่พบ Wi‑Fi (เครื่องรองรับเฉพาะ 2.4 GHz)":"No Wi‑Fi found (the machine supports 2.4 GHz only)","ค้นหาไม่สำเร็จ: ":"Search failed: ","กรุณาใส่ชื่อ Wi‑Fi":"Please enter the Wi‑Fi name","กรุณาใส่ชื่อ Wi-Fi":"Please enter the Wi‑Fi name",
+ "(ประมาณ 15 วินาที)…":"(about 15 seconds)…","(ไม่มีรหัส)":"(open)","แรง":"strong","กลาง":"medium","อ่อน":"weak",
+ "เชื่อมต่อสำเร็จ · เปิดเว็บได้ที่":"Connected · open the page at","(เครื่องจำไว้แล้ว)":"(saved on the machine)",
+ "เชื่อมต่อไม่สำเร็จ ตรวจชื่อและรหัส Wi‑Fi (ต้องเป็น 2.4 GHz) · เครื่องยังใช้ Wi‑Fi เดิม":"Could not connect. Check the Wi‑Fi name and password (must be 2.4 GHz) · the machine keeps the old Wi‑Fi",
+ "เชื่อมต่อไม่สำเร็จ: ":"Connection failed: ",
+ "ทดสอบการทำงาน":"Machine test","ยังไม่ได้ทดสอบ":"Not tested","ทดสอบครบทุกขั้นกับช่องที่เลือก: หมุน ดันยา เซนเซอร์ ถ่ายภาพ เปิดเพลง และรอให้หยิบยา · ไม่บันทึกลงตารางยา":"Runs every step on the chosen slot: turn, push, sensor, photo, song and waiting for the pill to be taken · not saved to the schedule",
+ "เริ่มทดสอบ":"Start test","ค่าเซนเซอร์ตรวจยาตอนนี้:":"Pill sensor now:","— (ยังไม่ได้เชื่อมต่อ)":"— (not connected)","(ยังไม่ได้เชื่อมต่อ)":"(not connected)",
+ "จำค่าถาดว่าง":"Save empty tray","จำค่าตอนมียา":"Save with pill","ล้างค่าที่จำ":"Clear saved values",
+ "ให้ถาดว่างแล้วกด “จำค่าถาดว่าง” จากนั้นวางกล่องยาตรงจุดที่ตกแล้วกด “จำค่าตอนมียา” เครื่องจะจำไว้แม้ปิดเครื่อง":"Empty the tray and press “Save empty tray”, then put the pill box where it drops and press “Save with pill”. The machine keeps them after power-off",
+ "มียาในถาด":"pill in tray","ถาดว่าง":"empty tray","มียา":"pill","ล้างค่า":"clear",
+ "กำลังทดสอบ":"Testing","ผ่านทุกขั้น":"All steps passed","ไม่ผ่าน":"Failed","ทดสอบไม่ได้: ยังไม่ได้เชื่อมต่อเครื่อง":"Cannot test: machine not connected",
+ "เชื่อมต่อเครื่องก่อน (ช่องที่อยู่ ESP32 ด้านบน)":"Connect the machine first (ESP32 address above)","เชื่อมต่อเครื่องก่อน":"Connect the machine first",
+ "เตรียมใส่ยา 1 เม็ดในช่องนั้น":"put one pill in that slot","ทดสอบ ":"Test ","จบแล้ว":"finished","ส่งคำสั่งยกเลิกการทดสอบ":"Cancel sent","ส่งคำสั่งจำค่าเซนเซอร์":"Sent sensor calibration",
+ "ชั้นต้องเป็น 1-7 และช่องต้องเป็น 1-6":"Floor must be 1-7 and slot 1-6","ต้องระบุชั้น 1-7 และช่อง 1-6 เช่น":"Give floor 1-7 and slot 1-6, e.g.",
+ "ทดสอบกล้อง":"Camera test","ถ่ายภาพ 1 ภาพจาก ESP32‑S3 CAM เพื่อตรวจว่ากล้องทำงาน และมุมกล้องเห็นถาดรับยา":"Take one photo from the ESP32‑S3 CAM to check the camera works and sees the tray",
+ "กด “ถ่ายภาพทดสอบ” เมื่อเชื่อมต่อเครื่องแล้ว":"Press “Take test photo” once the machine is connected","ถ่ายภาพทดสอบ":"Take test photo","กำลังถ่ายภาพ…":"Taking photo…",
+ "ถ่ายภาพไม่ได้: ยังไม่ได้เชื่อมต่อเครื่อง":"Cannot take a photo: machine not connected","ส่งคำสั่งถ่ายภาพทดสอบ":"Test capture sent","ไม่ได้รับภาพภายใน 20 วินาที ตรวจกล้องและ Wi‑Fi":"No photo within 20 seconds. Check the camera and Wi‑Fi",
+ "ถ่ายภาพไม่สำเร็จ":"Photo failed","ภาพทดสอบจากกล้อง":"Test photo from the camera","ได้ภาพเวลา":"Photo at","ประมาณ":"about","ได้ภาพทดสอบหลังหยิบยา":"got test photo after taken","ได้ภาพทดสอบตอนจ่ายยา":"got test photo when dispensed","ได้ภาพทดสอบ":"got test photo","ได้ภาพ":"photo",
+ "กล้องไม่พร้อม (เริ่มต้นกล้องไม่สำเร็จ ตรวจสายแพกล้อง)":"Camera not ready (init failed, check the ribbon cable)","หน่วยความจำไม่พอสำหรับภาพ":"Not enough memory for the photo",
+ "ทดสอบมอเตอร์และคำสั่ง":"Motors and commands","หมุนถาดทั้งแท่งให้ช่องที่เลือกตรงตัวดัน แล้วเลื่อนตัวดันยาไปที่ชั้นที่เลือก":"Turn the whole tray so the chosen slot faces the pusher, then move the pusher to the chosen floor",
+ "สั่งหมุน":"Turn","หมุนและดันยา":"Turn and push","หมุนไปช่องนี้":"Turn to this slot","หมุนไปช่อง":"turn to slot","หมุนไป":"turn to","พิมพ์คำสั่ง เช่น test 3 4":"Type a command, e.g. test 3 4","พิมพ์คำสั่ง":"Type a command",
+ "ชั้น ช่อง":"floor slot","ทดสอบครบวงจร (เช่น test 3 4)":"full test (e.g. test 3 4)","ทดสอบครบวงจร":"full test","ดูค่าเซนเซอร์ตรวจยา":"read pill sensor","ค่าเซนเซอร์ตรวจยา":"Pill sensor","จำค่าเซนเซอร์ (ถาดว่าง / มียา / ล้าง)":"save sensor values (empty / pill / clear)",
+ "จำค่าเซนเซอร์":"save sensor values","หยุดเพลง":"stop song","ยกเลิกการทดสอบ":"cancel test","ตั้งเวลาเครื่องตามเว็บ":"set machine time from the page","ตั้งเวลาเครื่อง":"set machine time","ส่งตารางเวลาไปที่เครื่อง":"send schedule to the machine",
+ "ส่งคำสั่ง JSON ตรง ๆ":"send raw JSON","JSON ไม่ถูกต้อง":"Invalid JSON","ยังไม่ได้เชื่อมต่อเครื่อง":"Machine not connected","ไม่รู้จักคำสั่ง":"Unknown command","พิมพ์ help เพื่อดูคำสั่งทั้งหมด":"type help to list commands",
+ "พิมพ์ cal empty / cal pill / cal reset":"type cal empty / cal pill / cal reset","ส่งคำสั่งไป ESP32:":"Sent to ESP32:","สั่งหมุนชั้น":"Turning to floor","สั่งจ่ายยาชั้น":"Dispensing floor","(จำลอง)":"(simulated)",
+ "ข้อมูลที่จะส่งให้ ESP32":"Data sent to the ESP32","คัดลอก JSON แล้ว":"JSON copied","คัดลอก JSON":"Copy JSON","รูปแบบตารางเวลาที่ ESP32 จะอ่าน (อัปเดตทุกครั้งที่บันทึก)":"Schedule format the ESP32 reads (updated on every save)",
+ "เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก":"Text selected, press Ctrl+C to copy",
+ "อุปกรณ์ในโปรเจกต์":"Project parts","จอ OLED":"OLED display","เซนเซอร์แสง":"light sensor","รางถ่าน":"battery holder","อะคริลิก":"acrylic",
+ "ส่วนต่อไปที่เพิ่มได้: โมเดล 3D จาก Onshape ที่ขยับตามเครื่องจริง, ภาพสดจาก ESP32‑S3 CAM, ค่าเซนเซอร์แสง":"Next ideas: Onshape 3D model that moves with the real machine, live ESP32‑S3 CAM video, light sensor values",
+ // ---------- 3D ----------
+ "ลากเพื่อหมุนมุมมอง · ล้อเมาส์/สองนิ้วเพื่อซูม":"Drag to rotate · mouse wheel / two fingers to zoom","สถานะตอนนี้":"Current status","ตัวดันยาอยู่ชั้น":"Pusher on floor","ช่องที่ตรงตัวดัน":"Slot at pusher",
+ "สถานะ":"Status","พร้อมจ่าย":"Ready","พร้อม":"Ready","จำลองจ่ายตามตาราง":"Simulate schedule","หยุดจำลอง":"Stop simulation","จำลองครบทุกช่องแล้ว":"Simulated every slot",
+ "ยังไม่มีช่องที่ตั้งเวลา ไปตั้งที่แท็บ START ก่อน":"No slots scheduled yet. Set them in START first","โมเดลจาก Onshape":"Model from Onshape",
+ "แสดงไฟล์ Assembly 2 ของคุณอยู่ · อัปเดตแบบใหม่ได้ด้วยไฟล์ .glb หรือ .stl":"Showing your Assembly 2 · update it with a .glb or .stl file","เลือกไฟล์ 3D":"Choose 3D file","หมุนให้ตั้งตรง":"Stand upright",
+ "ใช้โมเดลจำลอง":"Use demo model","ใช้โมเดลเครื่องจริง":"Use real machine model","กำลังโหลดโมเดลเครื่องจริง…":"Loading the real machine model…","โหลดโมเดลเครื่องจริงไม่สำเร็จ · แสดงโมเดลจำลอง":"Could not load the real model · showing the demo model",
+ "ชิ้นส่วนถาดยา (หมุนพร้อมกันทั้งแท่ง)":"Tray parts (turn together)","ชุดตัวดันยาจับจากชื่อชิ้นส่วนที่ขึ้นต้นด้วย pusher":"The pusher is found from parts named pusher…","แกนหมุน":"Rotation axis","แกน":"Axis",
+ "เชื่อมต่อเครื่องจริง":"Connect the real machine","ส่งข้อความแบบนี้ผ่าน WebSocket ทุกครั้งที่มอเตอร์หมุน":"sends messages like these over WebSocket whenever a motor turns","ที่อยู่ ESP32":"ESP32 address",
+ "โหลดตัวแสดงผล 3D ไม่สำเร็จ ต้องใช้อินเทอร์เน็ต · ถ้าต่อ Wi‑Fi PillDispenser อยู่ ให้เปิดข้อมูลมือถือไว้ หรือใช้แท็บ START / SETTING ได้ตามปกติ":"Could not load the 3D viewer, it needs internet · on the PillDispenser Wi‑Fi keep mobile data on, or use START / SETTING as usual",
+ "ไลบรารี 3D ยังไม่พร้อม":"3D library not ready","เปิดไฟล์ไม่ได้ ถ้าเป็น .gltf ให้ส่งออกเป็น .glb แทน":"Cannot open the file. Export .gltf as .glb instead","เปิดไฟล์ไม่ได้: ":"Cannot open the file: ","เบราว์เซอร์นี้เก่าเกินไป":"This browser is too old",
+ "โมเดลจำลอง 7 ชั้น × 6 ช่อง":"Demo model 7 floors × 6 slots","โหลดโมเดลแล้ว":"Model loaded","จับคู่ถาด":"matched trays","ชั้นอัตโนมัติ":"floors automatically","ตัวดันยา":"pusher","ชิ้นส่วน":"parts","ชิ้น":"parts","— ไม่หมุน —":"— no rotation —",
+ "หมุนถาด + เลื่อนตัวดัน":"Turning + moving pusher","กำลังหมุนถาด":"Turning tray","กำลังเลื่อนตัวดัน":"Moving pusher","กำลังดันยา":"Pushing","กำลังหมุน":"Turning","ตัวดันชั้น":"Pusher floor",
+ // ---------- การเชื่อมต่อ / Log ----------
+ "โหมดจำลอง":"Simulation","เชื่อมต่อแล้ว":"Connected","ขาดการเชื่อมต่อ":"Disconnected","หลุด · กำลังเชื่อมต่อใหม่":"Dropped · reconnecting","ระบบพร้อม":"Ready","เชื่อมต่อเครื่องจ่ายยาแล้ว":"Pill dispenser connected","ตั้งเวลาเครื่องตามเว็บแล้ว":"Machine time set from the page","(ทดสอบ)":"(test)","จ่ายยา ":"Dispense ","6 ช่อง":"6 slots","เครื่องจ่ายยา":"Pill Dispenser",
+ "หน้านี้เปิดผ่านอินเทอร์เน็ต (https) จึงเชื่อมกับเครื่องในบ้านไม่ได้":"This page is on https, so it cannot reach a machine on your local network","ให้เปิดเว็บจากคอมที่อยู่ Wi‑Fi เดียวกับเครื่องแทน":"Open the page on a computer on the same Wi‑Fi as the machine",
+ "ที่อยู่ไม่ถูกต้อง ตัวอย่าง":"Invalid address, e.g.","กำลังเชื่อมต่อ":"Connecting","เชื่อมต่อใหม่สำเร็จ":"Reconnected","ลองใหม่":"retries","ครั้ง":"times","เชื่อมต่อ ESP32 สำเร็จ":"ESP32 connected",
+ "ไม่สำเร็จ ตรวจว่า ESP32 เปิดอยู่และใช้ Wi‑Fi เดียวกัน":"failed. Check the ESP32 is on and on the same Wi‑Fi","ยังไม่พบ ESP32":"ESP32 not found",
+ "การเชื่อมต่อหลุด จะลองเชื่อมต่อใหม่เองทุก 3 วินาที":"Connection dropped, retrying every 3 seconds","ไม่ได้: ":"failed: ","เชื่อมต่อ":"Connect",
+ "เซนเซอร์: รับยาชั้น":"Sensor: taken, floor","กล้อง:":"Camera:","ได้ข้อความที่ไม่ใช่ JSON":"received non-JSON text",
+ // ---------- ข้อความจากบอร์ดหลัก ----------
+ "ไม่พบยาภายใน 5 วินาที":"No pill within 5 seconds","ค่าเซนเซอร์":"sensor","ไม่ได้เปิดใช้เซนเซอร์ตรวจยา":"Pill sensor disabled","เตือนครั้งที่":"reminder","ยังไม่ได้หยิบยา":"Pill not taken yet",
+ "ข้าม เพราะไม่พบยาในถาด":"Skipped: no pill in the tray","ถูกแทรกด้วยคำสั่งใหม่":"Interrupted by a new command","รีเซ็ตช่องจากเว็บ":"Slot reset from the page","เส้นแบ่ง":"threshold","(ไม่มียา)":"(no pill)","(มียา)":"(pill)",
+ "ถึงช่องแล้ว":"Reached","ยกเลิกแล้ว":"Cancelled","ยาลงถาดแล้ว":"Pill dropped:","รับตารางเวลา":"Schedule received:","มื้อแล้ว":"doses","หยิบยาออกจากถาดแล้ว":"Pill taken:","เครื่องกำลังทำงานอยู่":"The machine is busy",
+ "เซนเซอร์ไม่พบยาในถาด":"Sensor found no pill:","ตั้งเวลาจาก server แล้ว":"Time set from the server","ตั้งเวลาตามเว็บแล้ว":"Time set from the page","(มียา=ค่าสูง)":"(pill = high)","(มียา=ค่าต่ำ)":"(pill = low)",
+ "สองค่าต่างกันน้อยเกินไป ตรวจตำแหน่งเซนเซอร์ (ห่างจุดที่กล่องตก 5-10 ซม.)":"the two values are too close. Check the sensor position (5-10 cm from where the box drops)","ค่าเซนเซอร์ตรวจยา =":"Pill sensor =",
+ // ---------- คำเล็ก (ใช้ท้ายสุด) ----------
+ "วันอาทิตย์":"Sunday","วันจันทร์":"Monday","วันอังคาร":"Tuesday","วันพุธ":"Wednesday","วันพฤหัสบดี":"Thursday","วันศุกร์":"Friday","วันเสาร์":"Saturday",
+ "อาทิตย์":"Sunday","จันทร์":"Monday","อังคาร":"Tuesday","พุธ":"Wednesday","พฤหัสบดี":"Thursday","ศุกร์":"Friday","เสาร์":"Saturday",
+ "(อา)":"(Sun)","(จ)":"(Mon)","(อ)":"(Tue)","(พ)":"(Wed)","(พฤ)":"(Thu)","(ศ)":"(Fri)","(ส)":"(Sat)",
+ "ช่อง ":"Slot ","ชั้น ":"Floor "," แล้ว":"","ยกเลิก":"Cancel","ขั้น":"steps","วัน ":"days ","วัน":"day","เวลา ":"at ","ส่ง":"Send"
+}).sort((a,b)=>b[0].length-a[0].length);
+const I18N_RE=[
+ [new RegExp("(\\d{1,2}) ("+I18N_M.map(m=>m[0]).join("|")+") (\\d{4})","g"),(_,d,m,y)=>I18N_M.find(x=>x[0]===m)[1]+" "+d+", "+(y>2400?y-543:y)],
+ [new RegExp("(\\d{1,2}) ("+I18N_M.map(m=>m[0]).join("|")+")","g"),(_,d,m)=>I18N_M.find(x=>x[0]===m)[1]+" "+d],
+ [new RegExp("("+I18N_M.map(m=>m[0]).join("|")+") (\\d{4})","g"),(_,m,y)=>I18N_M.find(x=>x[0]===m)[1]+" "+(y>2400?y-543:y)],
+ [new RegExp("(\\d{1,2}) ("+I18N_MS.map(m=>m[0].replace(/\./g,"\\.")).join("|")+")","g"),(_,d,m)=>I18N_MS.find(x=>x[0]===m)[1]+" "+d],
+ [/ ?น\.(?=[\s)?]|$)/g,""],
+ [/ช(\d)(?!\d)/g,"F$1"]
+];
+const HAS_TH=/[฀-๿]/;
+function trText(s){
+  if(!HAS_TH.test(s))return s;
+  const k=s.trim();if(I18N_EXACT[k]!==undefined)return s.replace(k,I18N_EXACT[k]);
+  let o=s;for(const [re,f] of I18N_RE)o=o.replace(re,f);
+  for(const [a,b] of I18N_PH)if(o.includes(a))o=o.split(a).join(b);
+  return o;
+}
+let LANG=load("p7_lang","th");
+function tr(s){return LANG==="en"?trText(s):s}      // ใช้กับ confirm() ที่ไม่ได้อยู่ในหน้าเว็บ
+const I18N_ATTRS=["placeholder","aria-label","title","alt"];
+const I18N_SKIP=new Set(["SCRIPT","STYLE","PRE","TEXTAREA"]);
+function trNode(n){
+  if(n.nodeType===3){
+    const p=n.parentNode;if(!p||I18N_SKIP.has(p.nodeName))return;
+    if(n.data===n.__en)return;                       // เพิ่งแปลเอง
+    if(!HAS_TH.test(n.data))return;
+    n.__th=n.data;const e=trText(n.data);n.__en=e;if(e!==n.data)n.data=e;
+  }else if(n.nodeType===1){
+    if(I18N_SKIP.has(n.nodeName))return;
+    for(const a of I18N_ATTRS){const v=n.getAttribute(a);if(v&&HAS_TH.test(v)&&v!==(n.__ena||{})[a]){(n.__tha=n.__tha||{})[a]=v;const e=trText(v);(n.__ena=n.__ena||{})[a]=e;n.setAttribute(a,e)}}
+    for(const c of n.childNodes)trNode(c);
+  }
+}
+function untrNode(n){
+  if(n.nodeType===3){if(n.__th!==undefined&&n.data===n.__en)n.data=n.__th;delete n.__th;delete n.__en}
+  else if(n.nodeType===1){
+    if(n.__tha)for(const a in n.__tha)if(n.getAttribute(a)===n.__ena[a])n.setAttribute(a,n.__tha[a]);
+    delete n.__tha;delete n.__ena;
+    for(const c of n.childNodes)untrNode(c);
+  }
+}
+const i18nObs=new MutationObserver(ms=>{
+  if(LANG!=="en")return;
+  for(const m of ms){
+    if(m.type==="characterData")trNode(m.target);
+    else if(m.type==="attributes")trNode(m.target);
+    else m.addedNodes.forEach(trNode);
+  }
+});
+function setLang(l){
+  LANG=l;save("p7_lang",l);
+  document.documentElement.lang=l==="en"?"en":"th";
+  document.querySelectorAll(".lang-btn").forEach(b=>{b.textContent=l==="en"?"ไทย":"EN";b.setAttribute("aria-label",l==="en"?"Switch to Thai":"Switch to English")});
+  if(l==="en"){trNode(document.body);document.title="Pill Dispenser";
+    i18nObs.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:I18N_ATTRS})}
+  else{i18nObs.disconnect();untrNode(document.body);document.title="เครื่องจ่ายยา"}
+}
+document.querySelectorAll(".lang-btn").forEach(b=>b.onclick=()=>setLang(LANG==="en"?"th":"en"));
+setLang(LANG);
 
 /* ---------- resume session ---------- */
 function showDevice(info){

@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
 <style>
 /* Layout: control-panel feel — slim header, two tabs, calendar + day editor side by side, machine rack beneath */
 :root{
@@ -596,10 +596,6 @@ pre.json{background:var(--ink);color:#d9e6ff;border-radius:8px;padding:12px;font
 
 <div id="toast" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
 <script>
 (function(){
 const FLOORS=7, SLOTS=6, MAXDAYS=7;
@@ -1216,10 +1212,28 @@ const CAR_HOME=2, CAR_PITCH=0.031;   // ในไฟล์ Onshape ตัวด�
 const lvF=$("lvF"),lvS=$("lvS");
 for(let i=1;i<=7;i++)lvF.add(new Option(floorName(i),i));for(let i=1;i<=6;i++)lvS.add(new Option("ช่อง "+i,i));
 
+// ตัวแสดงผล 3D (three.js) โหลดจากอินเทอร์เน็ตเฉพาะตอนเปิดแท็บ 3D ไม่ให้หน้าเว็บต้องรอเน็ตตอนเปิด
+let threeP=null,liveLoading=false;
+function loadThree(){
+  if(window.THREE&&THREE.OrbitControls&&THREE.GLTFLoader&&THREE.STLLoader)return Promise.resolve(true);
+  if(threeP)return threeP;
+  const base="https://cdn.jsdelivr.net/npm/three@0.147.0/";
+  threeP=["build/three.min.js","examples/js/controls/OrbitControls.js","examples/js/loaders/GLTFLoader.js","examples/js/loaders/STLLoader.js"]
+    .reduce((p,f)=>p.then(()=>new Promise((res,rej)=>{const s=document.createElement("script");s.src=base+f;s.onload=res;s.onerror=rej;document.head.appendChild(s)})),Promise.resolve())
+    .then(()=>true,()=>{threeP=null;return false});
+  return threeP;
+}
 function initLive(){
-  if(L)return;
+  if(L||liveLoading)return;
+  const host=$("stage"),old=$("liveMsg");if(old)old.remove();
+  const msg=document.createElement("div");msg.id="liveMsg";msg.className="empty";msg.style.margin="80px 20px";
+  msg.textContent="กำลังโหลดตัวแสดงผล 3D…";host.appendChild(msg);liveLoading=true;
+  loadThree().then(ok=>{liveLoading=false;
+    if(!ok){msg.textContent="โหลดตัวแสดงผล 3D ไม่สำเร็จ ต้องใช้อินเทอร์เน็ต · ถ้าต่อ Wi‑Fi PillDispenser อยู่ ให้เปิดข้อมูลมือถือไว้ หรือใช้แท็บ START / SETTING ได้ตามปกติ";return}
+    msg.remove();init3DConsts();initLive3D();refreshCells();goto(cur.f,cur.s)});
+}
+function initLive3D(){
   const host=$("stage");
-  if(!window.THREE||!THREE.OrbitControls){host.insertAdjacentHTML("beforeend",'<div class="empty" style="margin:80px 20px">โหลดตัวแสดงผล 3D ไม่สำเร็จ ต้องใช้อินเทอร์เน็ต · ถ้าต่อ Wi‑Fi PillDispenser อยู่ ให้เปิดข้อมูลมือถือไว้ หรือใช้แท็บ START / SETTING ได้ตามปกติ</div>');L={};return}
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
   r.setPixelRatio(Math.min(devicePixelRatio||1,2));host.prepend(r.domElement);
   const scene=new THREE.Scene();
@@ -1292,9 +1306,8 @@ function goto(f,s){
   refreshCells();
 }
 
-const HAS3D=!!window.THREE;
-const AX=HAS3D?{x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)}:{};
-const tmpQ=HAS3D?new THREE.Quaternion():null;
+let AX={},tmpQ=null;
+function init3DConsts(){AX={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};tmpQ=new THREE.Quaternion()}
 function pushNow(){push.t0=performance.now()}
 function step(){
   const da=tower.t-tower.a,df=carr.t-carr.f;
@@ -1333,7 +1346,7 @@ $("lvPlay").onclick=()=>{
 /* load Onshape model */
 $("modelFile").onchange=e=>{
   const file=e.target.files[0];if(!file)return;initLive();
-  if(!L.scene){toast("ไลบรารี 3D ยังไม่พร้อม");return}
+  if(!L||!L.scene){toast("ไลบรารี 3D ยังไม่พร้อม");e.target.value="";return}
   const ext=file.name.split(".").pop().toLowerCase(),rd=new FileReader();
   rd.onload=()=>{
     const done=obj=>{useModel(obj,file.name)};
@@ -1595,7 +1608,7 @@ const I18N_PH=Object.entries({
  "ชิ้นส่วนถาดยา (หมุนพร้อมกันทั้งแท่ง)":"Tray parts (turn together)","ชุดตัวดันยาจับจากชื่อชิ้นส่วนที่ขึ้นต้นด้วย pusher":"The pusher is found from parts named pusher…","แกนหมุน":"Rotation axis","แกน":"Axis",
  "เชื่อมต่อเครื่องจริง":"Connect the real machine","ส่งข้อความแบบนี้ผ่าน WebSocket ทุกครั้งที่มอเตอร์หมุน":"sends messages like these over WebSocket whenever a motor turns","ที่อยู่ ESP32":"ESP32 address",
  "โหลดตัวแสดงผล 3D ไม่สำเร็จ ต้องใช้อินเทอร์เน็ต · ถ้าต่อ Wi‑Fi PillDispenser อยู่ ให้เปิดข้อมูลมือถือไว้ หรือใช้แท็บ START / SETTING ได้ตามปกติ":"Could not load the 3D viewer, it needs internet · on the PillDispenser Wi‑Fi keep mobile data on, or use START / SETTING as usual",
- "ไลบรารี 3D ยังไม่พร้อม":"3D library not ready","เปิดไฟล์ไม่ได้ ถ้าเป็น .gltf ให้ส่งออกเป็น .glb แทน":"Cannot open the file. Export .gltf as .glb instead","เปิดไฟล์ไม่ได้: ":"Cannot open the file: ","เบราว์เซอร์นี้เก่าเกินไป":"This browser is too old",
+ "ไลบรารี 3D ยังไม่พร้อม":"3D library not ready","กำลังโหลดตัวแสดงผล 3D…":"Loading the 3D viewer…","เปิดไฟล์ไม่ได้ ถ้าเป็น .gltf ให้ส่งออกเป็น .glb แทน":"Cannot open the file. Export .gltf as .glb instead","เปิดไฟล์ไม่ได้: ":"Cannot open the file: ","เบราว์เซอร์นี้เก่าเกินไป":"This browser is too old",
  "โมเดลจำลอง 7 ชั้น × 6 ช่อง":"Demo model 7 floors × 6 slots","โหลดโมเดลแล้ว":"Model loaded","จับคู่ถาด":"matched trays","ชั้นอัตโนมัติ":"floors automatically","ตัวดันยา":"pusher","ชิ้นส่วน":"parts","ชิ้น":"parts","— ไม่หมุน —":"— no rotation —",
  "หมุนถาด + เลื่อนตัวดัน":"Turning + moving pusher","กำลังหมุนถาด":"Turning tray","กำลังเลื่อนตัวดัน":"Moving pusher","กำลังดันยา":"Pushing","กำลังหมุน":"Turning","ตัวดันชั้น":"Pusher floor",
  // ---------- การเชื่อมต่อ / Log ----------

@@ -711,6 +711,8 @@ void startWifi() {
   staSsid = prefs.getString("ssid", WIFI_SSID);
   staPass = prefs.getString("pass", WIFI_PASS);
   WiFi.mode(WIFI_AP_STA);                 // ต่อ Wi-Fi/ฮอตสปอต และเปิด Wi-Fi ของตัวเองพร้อมกัน
+  // ลดกำลังส่ง Wi-Fi: กระแสกระชากตอนส่งข้อมูลลดลงมาก กันกล้องรีเซ็ตเพราะไฟตก (ระยะยังพอสำหรับมือถือที่วางใกล้เครื่อง)
+  WiFi.setTxPower(WIFI_POWER_11dBm);
   WiFi.setHostname(HOSTNAME);
   WiFi.softAP(AP_SSID, AP_PASS);
   WiFi.begin(staSsid.c_str(), staPass.c_str());
@@ -741,6 +743,7 @@ void bootStep(const char *msg) {   // พิมพ์ทันที (flush) เ
 }
 
 void setup() {
+  setCpuFrequencyMhz(160);        // ลดความเร็ว CPU จาก 240 MHz: กินไฟน้อยลง ทำงานได้เหมือนเดิม
   Serial.begin(115200);
   delay(1500);                    // รอให้ Serial Monitor พร้อม
   bootStep("\n===== กล้องเครื่องจ่ายยา เริ่มทำงาน =====");
